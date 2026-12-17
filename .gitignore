@@ -1,0 +1,12 @@
+node_modules/
+dist/
+__pycache__/
+*.pyc
+recordings/
+ring/
+*.log
+/tmp/
+presets/default.json
+.env
+*.pem
+*.key

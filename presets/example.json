@@ -1,0 +1,64 @@
+{
+  "version": 2,
+  "name": "example",
+  "masterVol": 1.0,
+  "channels": [
+    {
+      "id": "in-1",
+      "hwKey": "alsa_input.usb-XXX.pro-input-0:capture_AUX0",
+      "name": "MIC 1",
+      "hwId": "hw",
+      "nodeId": -1,
+      "portId": -1,
+      "vol": 1.0,
+      "muted": false,
+      "row": 0,
+      "color": "#9ca3af",
+      "kind": "in",
+      "recArm": true
+    },
+    {
+      "id": "in-2",
+      "hwKey": "alsa_input.usb-XXX.pro-input-0:capture_AUX1",
+      "name": "LINE IN 2",
+      "hwId": "hw",
+      "nodeId": -1,
+      "portId": -1,
+      "vol": 1.0,
+      "muted": false,
+      "row": 0,
+      "color": "#9ca3af",
+      "kind": "in",
+      "recArm": true
+    },
+    {
+      "id": "mix-1",
+      "hwKey": "mixtop.MIX1",
+      "name": "MIX1",
+      "hwId": "bus",
+      "nodeId": -1,
+      "portId": -1,
+      "vol": 1.0,
+      "muted": false,
+      "row": 1,
+      "color": "#38bdf8",
+      "kind": "mix",
+      "recArm": false
+    },
+    {
+      "id": "fx-1",
+      "hwKey": "mixtop.FX1",
+      "name": "FX1",
+      "hwId": "bus",
+      "nodeId": -1,
+      "portId": -1,
+      "vol": 1.0,
+      "muted": false,
+      "row": 2,
+      "color": "#c084fc",
+      "kind": "fx",
+      "recArm": false
+    }
+  ],
+  "links": []
+}

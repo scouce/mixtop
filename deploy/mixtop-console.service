@@ -1,0 +1,15 @@
+[Unit]
+Description=mixtop console TUI on tty1
+After=pipewire.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/node %h/mixtop/dist/index.js tui
+Restart=always
+StandardInput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+
+[Install]
+WantedBy=default.target

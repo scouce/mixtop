@@ -82,3 +82,10 @@ Copy it to `presets/default.json` on the server and fill in your own `hwKey`s
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Preview
+
+- **Interactive demo (simulation):** [`docs/index.html`](docs/index.html) — open it in a browser, or via GitHub Pages when enabled. Strip selection, draggable faders, mute/rec-arm, animated (simulated) meters, and the equivalent CLI commands with a copy button. clearly labeled as a simulation.
+- **Static mockup:** ![mixtop TUI mockup](docs/mockup.svg)
+
+Both are **simulations/mockups** drawn with the app's real design tokens (`src/tui/theme.ts`); the real TUI requires a PipeWire host.

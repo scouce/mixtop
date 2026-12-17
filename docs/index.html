@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>mixtop — interactive preview (simulation)</title>
+<style>
+  /* Tokens fieles a src/tui/theme.ts */
+  :root{
+    --bg:#0c0e12; --panel:#12151c; --panel2:#171b24; --line:#2a3040; --lineHi:#3d465c;
+    --txt:#c8d0dc; --dim:#5b6472; --amber:#ffb000; --green:#39d98a; --red:#ff4d4d;
+    --cyan:#35c4dc; --violet:#b48cff; --gray:#9ca3af;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+       font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;min-height:100vh}
+  /* ---- controles (izquierda) ---- */
+  #controls{width:300px;flex:none;background:var(--panel);border-right:1px solid var(--line);
+            padding:18px;overflow-y:auto}
+  #controls h1{font-size:16px;margin:0 0 4px}
+  #controls .sub{color:var(--dim);font-size:12px;margin-bottom:16px}
+  .group{margin-bottom:18px;border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--panel2)}
+  .group h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:0 0 10px}
+  label{display:block;font-size:12px;color:var(--dim);margin:8px 0 2px}
+  select,input[type=range]{width:100%;background:var(--bg);color:var(--txt);
+            border:1px solid var(--line);border-radius:6px;padding:6px;font:inherit;font-size:12px}
+  input[type=range]{padding:0;accent-color:var(--amber)}
+  .row{display:flex;gap:6px;flex-wrap:wrap}
+  button{background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:6px;
+         padding:6px 10px;font:inherit;font-size:12px;cursor:pointer}
+  button:hover{border-color:var(--lineHi)}
+  button.on{background:var(--amber);color:#000;border-color:var(--amber);font-weight:600}
+  .preset{padding:5px 8px;font-size:11px}
+  /* ---- preview TUI (derecha) ---- */
+  #stage{flex:1;padding:22px;display:flex;flex-direction:column;gap:14px;min-width:0}
+  .mockup-tag{align-self:flex-start;font-size:11px;color:var(--amber);border:1px dashed var(--amber);
+              border-radius:6px;padding:3px 10px;letter-spacing:.05em}
+  #tui{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;
+       font:13px/1.45 "Cascadia Mono","SF Mono",Consolas,monospace;flex:1;display:flex;flex-direction:column;gap:10px;
+       box-shadow:0 12px 40px rgba(0,0,0,.5)}
+  #tui .hdr{color:var(--dim);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  #tui .hdr b{color:var(--txt);font-weight:600}
+  #strips{display:flex;gap:10px;flex-wrap:wrap;flex:1;align-content:flex-start}
+  .strip{border:1px solid var(--line);border-radius:6px;padding:8px 9px;width:132px;
+         background:var(--panel);cursor:pointer;user-select:none;position:relative}
+  .strip.sel{border-color:var(--lineHi);background:var(--panel2)}
+  .strip .top{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+  .strip .dot{font-size:10px}
+  .strip .nm{color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+  .strip.sel .nm{color:var(--txt);font-weight:700}
+  .strip .badge{font-size:10px;font-weight:700}
+  .meter{font-size:15px;letter-spacing:1px;white-space:nowrap;height:20px;cursor:ew-resize}
+  .meter .off{color:#1a1f2b}
+  .strip .st{font-size:11px;color:var(--dim);margin-top:4px;display:flex;justify-content:space-between}
+  .strip .st .mute{color:var(--red);font-weight:700}
+  .fader{display:flex;justify-content:center;gap:3px;margin-top:6px;height:64px;cursor:ns-resize}
+  .fader .rail{writing-mode:vertical-lr;color:var(--line);font-size:15px;letter-spacing:2px;line-height:1}
+  .fader .handle{position:absolute;color:var(--amber);font-weight:700;font-size:15px}
+  .faderWrap{position:relative;height:64px;margin-top:6px;cursor:ns-resize}
+  .faderWrap .rail{position:absolute;left:50%;top:0;bottom:0;color:var(--line);font-size:14px;
+                   writing-mode:vertical-lr;letter-spacing:3px;transform:translateX(-50%)}
+  .faderWrap .handle{position:absolute;left:50%;transform:translateX(-50%);color:var(--amber);
+                     font-weight:700;font-size:14px;white-space:nowrap}
+  #tabs{border-top:1px solid var(--line);padding-top:8px;display:flex;gap:14px;color:var(--dim);font-size:12px}
+  #tabs .act{color:var(--amber);background:var(--panel2);border-radius:4px;padding:0 8px;font-weight:700}
+  #tabs .hint{margin-left:auto;font-size:11px}
+  /* ---- salida copiable ---- */
+  #out{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  #out h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:0 0 8px}
+  #prompt{font:12px/1.6 "Cascadia Mono",Consolas,monospace;color:var(--txt);white-space:pre-wrap;
+          background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;min-height:44px}
+  #copy{margin-top:8px}
+  #copy.done{background:var(--green);color:#000;border-color:var(--green)}
+  .foot{color:var(--dim);font-size:11px}
+</style>
+</head>
+<body>
+<div id="controls">
+  <h1>mixtop</h1>
+  <div class="sub">headless PipeWire mixer — interactive preview</div>
+
+  <div class="group">
+    <h2>Presets</h2>
+    <div class="row" id="presets"></div>
+  </div>
+
+  <div class="group">
+    <h2>Simulated signal</h2>
+    <label>Input level <span id="lvlVal"></span></label>
+    <input type="range" id="lvl" min="0" max="100" value="55">
+    <label>Motion</label>
+    <div class="row">
+      <button id="anim" class="on">meters animating</button>
+      <button id="rec">● REC</button>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>Selected strip</h2>
+    <div class="sub" id="selName" style="margin:0 0 8px">—</div>
+    <label>Volume <span id="volVal"></span></label>
+    <input type="range" id="vol" min="0" max="100" value="80">
+    <div class="row" style="margin-top:8px">
+      <button id="mute">M mute</button>
+      <button id="arm">R rec-arm</button>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>Graph (simulated)</h2>
+    <label>Sample rate</label>
+    <select id="rate"><option>48000</option><option>44100</option><option>96000</option></select>
+    <label>Quantum <span id="qVal"></span></label>
+    <input type="range" id="quantum" min="0" max="3" value="1">
+  </div>
+</div>
+
+<div id="stage">
+  <div class="mockup-tag">SIMULATION / MOCKUP — interactive preview of the mixtop TUI, not the real app</div>
+  <div id="tui">
+    <div class="hdr"><span>mixtop · <b id="hRate">48000</b> Hz · quantum <b id="hQ">1024</b> (<span id="hMs">21.3</span> ms) · xruns 0</span><span id="hRec"></span></div>
+    <div id="strips"></div>
+    <div id="tabs">
+      <span class="act">MIX</span><span>ROUTING</span><span>REC</span><span>FX</span><span>HELP</span>
+      <span class="hint">click strip = select · drag fader = volume · M = mute · R = rec-arm</span>
+    </div>
+  </div>
+  <div id="out">
+    <h2>Equivalent CLI (copyable)</h2>
+    <div id="prompt"></div>
+    <button id="copy">Copy</button>
+    <div class="foot" style="margin-top:8px">Real app: <code>npm ci &amp;&amp; npm run build</code> → <code>node dist/index.js tui</code>, or <code>python3 mixtop.py tui</code>. Remote: set <code>MIXTOP_REMOTE_HOST</code>.</div>
+  </div>
+</div>
+
+<script>
+// ---------- estado ----------
+const QUANTUMS=[256,512,1024,2048];
+const PRESETS={
+  "Session":[
+    {id:"in-1",name:"MIC 1",kind:"in",color:"#9ca3af",vol:.8,recArm:true},
+    {id:"in-2",name:"LINE IN 2",kind:"in",color:"#9ca3af",vol:.75,recArm:true},
+    {id:"in-3",name:"AMBIENT",kind:"in",color:"#9ca3af",vol:.6,recArm:false},
+    {id:"mix-1",name:"MIX1",kind:"mix",color:"#b48cff",vol:.9,recArm:false,bus:"2in"},
+    {id:"fx-1",name:"FX1",kind:"fx",color:"#35c4dc",vol:.7,recArm:false,bus:"vacío"},
+    {id:"master",name:"MASTER",kind:"master",color:"#ff4d4d",vol:.85,recArm:false},
+  ],
+  "Minimal":[
+    {id:"in-1",name:"MIC 1",kind:"in",color:"#9ca3af",vol:.8,recArm:true},
+    {id:"master",name:"MASTER",kind:"master",color:"#ff4d4d",vol:.85,recArm:false},
+  ],
+  "Buses":[
+    {id:"mix-1",name:"MIX1",kind:"mix",color:"#b48cff",vol:.9,recArm:false,bus:"4in"},
+    {id:"mix-2",name:"MIX2",kind:"mix",color:"#b48cff",vol:.8,recArm:false,bus:"vacío"},
+    {id:"fx-1",name:"FX1",kind:"fx",color:"#35c4dc",vol:.7,recArm:false,bus:"1in"},
+    {id:"fx-2",name:"FX2",kind:"fx",color:"#35c4dc",vol:.7,recArm:false,bus:"vacío"},
+    {id:"master",name:"MASTER",kind:"master",color:"#ff4d4d",vol:.85,recArm:false},
+  ],
+};
+const state={
+  preset:"Session", channels:JSON.parse(JSON.stringify(PRESETS.Session)),
+  sel:0, level:.55, anim:true, rec:false, rate:48000, quantum:1024,
+};
+const $=id=>document.getElementById(id);
+const levelColor=db=>db>-6?"#ff4d4d":db>-18?"#ffb000":"#39d98a";
+const dbToFrac=(db,min=-60)=>Math.max(0,Math.min(1,(db-min)/(0-min)));
+
+// niveles simulados: base * factor por canal * oscilación suave
+const factors={}; let t0=performance.now();
+function simLevel(ch,i,now){
+  if(!state.anim) return state.level*(factors[ch.id]??=.7);
+  if(!(ch.id in factors)) factors[ch.id]=.45+Math.random()*.5;
+  const t=(now-t0)/1000;
+  const osc=.55+.45*Math.sin(t*(1.1+i*.23)+i*2.1)*Math.sin(t*.37+i);
+  return Math.max(0,Math.min(1,state.level*factors[ch.id]*osc*1.6));
+}
+
+// ---------- render ----------
+function renderStrips(now){
+  const wrap=$("strips"); wrap.innerHTML="";
+  state.channels.forEach((ch,i)=>{
+    const el=document.createElement("div");
+    el.className="strip"+(i===state.sel?" sel":"");
+    const dot=ch.kind==="mix"?"#b48cff":ch.kind==="fx"?"#35c4dc":ch.color;
+    const badge=ch.recArm?'<span class="badge" style="color:#ff4d4d">●R</span>':
+      ch.bus?`<span class="badge" style="color:${ch.bus==="vacío"?"#5b6472":state.rec&&ch.bus!=="vacío"?"#ff4d4d":"#39d98a"}">${state.rec&&ch.bus!=="vacío"?"●REC":ch.bus}</span>`:"";
+    // meter: 14 celdas █/░ fiel al renderer real
+    const lv=ch.kind==="master"?state.level*.9:simLevel(ch,i,now);
+    const db=lv<=0?-60:20*Math.log10(lv);
+    const frac=dbToFrac(db);
+    const fill=Math.round(frac*14);
+    const col=levelColor(db);
+    let meter="";
+    for(let k=0;k<14;k++) meter+=k<fill?`<span style="color:${col}">█</span>`:'<span class="off">░</span>';
+    const faderPos=Math.round((1-ch.vol)*100);
+    el.innerHTML=`
+      <div class="top"><span class="dot" style="color:${dot}">●</span>
+        <span class="nm">${ch.name}</span>${badge}</div>
+      <div class="meter">${meter}</div>
+      <div class="st"><span class="${ch.muted?"mute":""}">${ch.muted?" MUTE ":" "+Math.round(ch.vol*100)+"% "}</span>
+        <span>${db<=-59?"-∞":db.toFixed(0)} dB</span></div>
+      <div class="faderWrap" data-fader="${i}">
+        <div class="rail">┃┃┃┃┃┃┃┃┃┃┃┃</div>
+        <div class="handle" style="top:${faderPos}%">▓▓</div>
+      </div>`;
+    el.addEventListener("click",e=>{
+      if(e.target.closest("[data-fader]"))return;
+      state.sel=i; syncControls(); updateAll();
+    });
+    const fw=el.querySelector("[data-fader]");
+    const setFromY=e=>{
+      const r=fw.getBoundingClientRect();
+      ch.vol=Math.max(0,Math.min(1,1-(e.clientY-r.top)/r.height));
+      syncControls(); updateAll();
+    };
+    fw.addEventListener("mousedown",e=>{e.stopPropagation();setFromY(e);
+      const mv=ev=>setFromY(ev); const up=()=>{window.removeEventListener("mousemove",mv);window.removeEventListener("mouseup",up);};
+      window.addEventListener("mousemove",mv);window.addEventListener("mouseup",up);});
+    wrap.appendChild(el);
+  });
+}
+
+function updateHeader(){
+  $("hRate").textContent=state.rate;
+  $("hQ").textContent=state.quantum;
+  $("hMs").textContent=(state.quantum/state.rate*1000).toFixed(1);
+  $("hRec").innerHTML=state.rec?'<span style="color:#ff4d4d;font-weight:700">● REC</span>':"";
+}
+
+function updatePrompt(){
+  const ch=state.channels[state.sel];
+  const parts=[];
+  if(ch){
+    parts.push(`Selected strip "${ch.name}" (${ch.id}) at ${Math.round(ch.vol*100)}% volume${ch.muted?", muted":""}${ch.recArm?", armed for recording":""}.`);
+    const cmds=[];
+    cmds.push(`mixtop vol ${ch.id==="master"?"master":"&lt;node-of-"+ch.id+"&gt;"} ${ch.vol.toFixed(2)}`.replace(/&lt;.*&gt;/,"<node>"));
+    if(ch.muted)cmds.push(`mixtop mute <node> 1`);
+    if(ch.recArm)cmds.push(`mixtop rec start ${ch.id}`);
+    parts.push("Equivalent commands:\n  "+cmds.join("\n  "));
+  }
+  parts.push(`Graph: ${state.rate} Hz, quantum ${state.quantum} (${(state.quantum/state.rate*1000).toFixed(1)} ms)${state.rec?", recording active":""}.`);
+  parts.push(`Preset "${state.preset}" with ${state.channels.length} strips. Levels in this preview are simulated.`);
+  $("prompt").textContent=parts.join("\n\n");
+}
+
+function updateAll(){ renderStrips(performance.now()); updateHeader(); updatePrompt(); }
+
+// ---------- controles ----------
+function syncControls(){
+  const ch=state.channels[state.sel];
+  $("selName").textContent=ch?`${ch.name} (${ch.id})`:"—";
+  if(ch){$("vol").value=Math.round(ch.vol*100);$("volVal").textContent=Math.round(ch.vol*100)+"%";
+    $("mute").classList.toggle("on",!!ch.muted);$("arm").classList.toggle("on",!!ch.recArm);}
+}
+function buildPresets(){
+  const w=$("presets"); w.innerHTML="";
+  Object.keys(PRESETS).forEach(name=>{
+    const b=document.createElement("button");
+    b.className="preset"+(state.preset===name?" on":""); b.textContent=name;
+    b.onclick=()=>{state.preset=name;state.channels=JSON.parse(JSON.stringify(PRESETS[name]));
+      state.sel=0;factorsClear();buildPresets();syncControls();updateAll();};
+    w.appendChild(b);
+  });
+}
+function factorsClear(){for(const k in factors)delete factors[k];}
+$("lvl").oninput=e=>{state.level=e.target.value/100;$("lvlVal").textContent=e.target.value+"%";updateAll();};
+$("lvlVal").textContent="55%";
+$("anim").onclick=()=>{state.anim=!state.anim;$("anim").classList.toggle("on",state.anim);
+  $("anim").textContent=state.anim?"meters animating":"meters frozen";};
+$("rec").onclick=()=>{state.rec=!state.rec;$("rec").classList.toggle("on",state.rec);updateAll();};
+$("vol").oninput=e=>{const ch=state.channels[state.sel];if(!ch)return;
+  ch.vol=e.target.value/100;$("volVal").textContent=e.target.value+"%";updateAll();};
+$("mute").onclick=()=>{const ch=state.channels[state.sel];if(!ch)return;ch.muted=!ch.muted;syncControls();updateAll();};
+$("arm").onclick=()=>{const ch=state.channels[state.sel];if(!ch)return;ch.recArm=!ch.recArm;syncControls();updateAll();};
+$("rate").onchange=e=>{state.rate=+e.target.value;updateAll();};
+$("quantum").oninput=e=>{state.quantum=QUANTUMS[+e.target.value];
+  $("qVal").textContent=state.quantum;updateAll();};
+$("qVal").textContent="1024";
+$("copy").onclick=()=>{navigator.clipboard.writeText($("prompt").textContent).then(()=>{
+  $("copy").textContent="Copied!";$("copy").classList.add("done");
+  setTimeout(()=>{$("copy").textContent="Copy";$("copy").classList.remove("done");},1200);});};
+window.addEventListener("keydown",e=>{
+  const ch=state.channels[state.sel];if(!ch)return;
+  if(e.key==="m"||e.key==="M"){ch.muted=!ch.muted;syncControls();updateAll();}
+  if(e.key==="r"||e.key==="R"){ch.recArm=!ch.recArm;syncControls();updateAll();}
+});
+
+// ---------- loop ----------
+buildPresets();syncControls();updateAll();
+(function loop(now){renderStrips(now);requestAnimationFrame(loop);})(performance.now());
+setInterval(updatePrompt,400);
+</script>
+</body>
+</html>
